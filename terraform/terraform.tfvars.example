@@ -1,0 +1,18 @@
+# Pour un nouvel environnement, renseigner des valeurs locales dans terraform.tfvars.
+region      = "eu-north-1"
+account_id  = "REMPLACER_PAR_12_CHIFFRES"
+aws_profile = "profil-aws-local"
+ami_id      = "REMPLACER_PAR_AMI_UBUNTU"
+key_name    = "REMPLACER_PAR_NOM_CLE"
+# ssh_public_key_path = "C:/chemin/vers/cle.pub"
+
+sizes           = { master = "t3.small", worker = "t3.small" }
+root_volume_gib = 8
+vpc_cidr        = "10.42.0.0/16"
+subnet_index    = 1
+
+# SSH direct désactivé par défaut. En mode public, renseigner chaque source en /32.
+public_access     = false
+ssh_sources       = []
+vxlan             = true
+enable_ssh_tunnel = false
