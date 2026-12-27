@@ -54,6 +54,11 @@ variable "vpc_cidr" {
 }
 variable "subnet_index" { default = 1 }
 variable "public_access" { default = false }
+variable "public_football_app" {
+  description = "Avec public_access = true, activer cette option pour exposer Football App sur le port TCP 30080 aux clients IPv4."
+  type        = bool
+  default     = false
+}
 variable "ssh_sources" {
   type    = set(string)
   default = []
@@ -126,6 +131,17 @@ resource "aws_security_group" "nodes" {
       from_port = ingress.value
       to_port   = ingress.value
       self      = true
+    }
+  }
+  dynamic "ingress" {
+    for_each = var.public_access && var.public_football_app ? [30080] : []
+    content {
+      description = "football-app"
+      protocol    = "tcp"
+      from_port   = ingress.value
+      to_port     = ingress.value
+      self        = false
+      cidr_blocks = ["0.0.0.0/0"]
     }
   }
   dynamic "ingress" {
