@@ -1,0 +1,26 @@
+# Configuration K3s générée par Ansible
+
+node-name: "{{ inventory_hostname }}"
+
+node-ip: "{{ node_private_ip }}"
+
+advertise-address: "{{ k3s_master_ip }}"
+
+https-listen-port: {{ k3s_api_port }}
+
+cluster-cidr: "{{ k3s_cluster_cidr }}"
+
+service-cidr: "{{ k3s_service_cidr }}"
+
+cluster-dns: "{{ k3s_cluster_dns }}"
+
+flannel-iface: "{{ k3s_network_interface }}"
+
+flannel-backend: "{{ k3s_flannel_backend }}"
+
+write-kubeconfig-mode: "0600"
+
+disable:
+{% for component in k3s_disable_components %}
+  - "{{ component }}"
+{% endfor %}

@@ -1,0 +1,61 @@
+---
+- name: Vérifier que le système est Ubuntu
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == "Ubuntu"
+    fail_msg: "Ce rôle est prévu pour Ubuntu."
+    success_msg: "Système Ubuntu compatible."
+
+- name: Collecter les informations des paquets installés
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Vérifier les éventuels conflits de paquets
+  ansible.builtin.assert:
+    that:
+      - "'docker-ce' not in ansible_facts.packages"
+      - "'docker-ce-cli' not in ansible_facts.packages"
+      - "'containerd.io' not in ansible_facts.packages"
+      - "'podman-docker' not in ansible_facts.packages"
+    fail_msg: "Une installation incompatible existe déjà."
+
+- name: Installer Docker
+  ansible.builtin.apt:
+    name: "{{ docker_package }}"
+    state: present
+    update_cache: true
+    cache_valid_time: "{{ docker_cache_valid_time }}"
+    fail_on_autoremove: true
+  become: true
+
+- name: Démarrer et activer Docker
+  ansible.builtin.systemd_service:
+    name: "{{ docker_service_name }}"
+    state: started
+    enabled: true
+  become: true
+  when: not ansible_check_mode
+
+- name: Vérifier la version de Docker
+  ansible.builtin.command:
+    cmd: docker --version
+  register: docker_version
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Afficher la version de Docker
+  ansible.builtin.debug:
+    msg: "{{ docker_version.stdout }}"
+  when: not ansible_check_mode
+
+- name: Vérifier le fonctionnement du moteur Docker
+  ansible.builtin.command:
+    cmd: docker info
+  become: true
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Confirmer la réussite de l'installation
+  ansible.builtin.debug:
+    msg: "Docker est opérationnel sur {{ inventory_hostname }}"
+  when: not ansible_check_mode

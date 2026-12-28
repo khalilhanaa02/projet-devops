@@ -1,0 +1,8 @@
+---
+- name: Déploiement automatique de Football-App
+  hosts: master
+  become: true
+  gather_facts: false
+
+  roles:
+    - deploy

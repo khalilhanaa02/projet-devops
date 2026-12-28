@@ -1,0 +1,197 @@
+---
+- name: Afficher les informations du Master
+  ansible.builtin.debug:
+    msg:
+      - "Master : {{ inventory_hostname }}"
+      - "IP privée : {{ node_private_ip }}"
+      - "Réseau Pods : {{ k3s_cluster_cidr }}"
+      - "Réseau Services : {{ k3s_service_cidr }}"
+
+- name: Vérifier les prérequis du Master
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == "Ubuntu"
+      - ansible_facts['processor_vcpus'] >= 2
+      - node_private_ip == k3s_master_ip
+      - node_private_ip in ansible_facts['all_ipv4_addresses']
+      - k3s_network_interface in ansible_facts['interfaces']
+    fail_msg: "Les prérequis du Master ne sont pas satisfaits."
+    success_msg: "Prérequis système et interface réseau validés."
+
+- name: Vérifier la validation du réseau AWS
+  ansible.builtin.assert:
+    that:
+      - k3s_network_confirmed | bool
+    fail_msg: "Les plages réseau AWS doivent être validées avant installation."
+  when: not ansible_check_mode
+
+- name: Vérifier si K3s est déjà présent
+  ansible.builtin.stat:
+    path: "{{ k3s_binary }}"
+  register: k3s_installed
+
+- name: Vérifier la présence du service K3s Server
+  ansible.builtin.stat:
+    path: /etc/systemd/system/k3s.service
+  register: k3s_server_service
+
+- name: Créer le répertoire de configuration K3s
+  ansible.builtin.file:
+    path: "{{ k3s_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Générer la configuration K3s
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ k3s_config_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  register: k3s_configuration
+  when: not ansible_check_mode
+
+- name: Télécharger le script officiel K3s
+  ansible.builtin.get_url:
+    url: "{{ k3s_install_url }}"
+    dest: "{{ k3s_install_script }}"
+    owner: root
+    group: root
+    mode: "0700"
+    validate_certs: true
+  when:
+    - not ansible_check_mode
+    - not k3s_installed.stat.exists or not k3s_server_service.stat.exists
+
+- name: Installer K3s Server
+  ansible.builtin.command:
+    cmd: "/bin/sh {{ k3s_install_script }}"
+  environment:
+    INSTALL_K3S_EXEC: "server"
+    INSTALL_K3S_CHANNEL: "{{ k3s_channel }}"
+    INSTALL_K3S_SKIP_START: "true"
+  when:
+    - not ansible_check_mode
+    - not k3s_installed.stat.exists or not k3s_server_service.stat.exists
+  register: k3s_install_result
+
+- name: Signaler une modification de configuration existante
+  ansible.builtin.debug:
+    msg: "La configuration du serveur K3s a changé."
+  changed_when: true
+  notify: Redémarrer K3s
+  when:
+    - not ansible_check_mode
+    - k3s_server_service.stat.exists
+    - k3s_configuration.changed
+
+- name: Appliquer les redémarrages nécessaires
+  ansible.builtin.meta: flush_handlers
+
+- name: Démarrer et activer K3s
+  ansible.builtin.systemd_service:
+    name: "{{ k3s_service_name }}"
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Attendre la disponibilité de l'API Kubernetes
+  ansible.builtin.wait_for:
+    host: "{{ k3s_master_ip }}"
+    port: "{{ k3s_api_port }}"
+    delay: 5
+    timeout: 180
+  when: not ansible_check_mode
+
+- name: Attendre que le Master soit Ready
+  ansible.builtin.command:
+    cmd: >-
+      {{ k3s_binary }} kubectl wait
+      --for=condition=Ready
+      node/{{ inventory_hostname }}
+      --timeout=30s
+  register: master_ready
+  retries: 10
+  delay: 10
+  until: master_ready.rc == 0
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Récupérer la version de K3s
+  ansible.builtin.command:
+    cmd: "{{ k3s_binary }} --version"
+  register: k3s_version
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Afficher la version de K3s
+  ansible.builtin.debug:
+    msg: "{{ k3s_version.stdout_lines }}"
+  when: not ansible_check_mode
+
+- name: Récupérer les nœuds Kubernetes
+  ansible.builtin.command:
+    cmd: "{{ k3s_binary }} kubectl get nodes -o wide"
+  register: kubernetes_nodes
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Afficher les nœuds Kubernetes
+  ansible.builtin.debug:
+    msg: "{{ kubernetes_nodes.stdout_lines }}"
+  when: not ansible_check_mode
+
+
+# ==========================================
+# Récupération sécurisée du token K3s
+# ==========================================
+
+- name: Vérifier la présence du token K3s
+  ansible.builtin.stat:
+    path: /var/lib/rancher/k3s/server/agent-token
+    follow: true
+    get_checksum: false
+  register: k3s_token_file
+  become: true
+  when: not ansible_check_mode
+
+- name: Vérifier que le fichier du token existe
+  ansible.builtin.assert:
+    that:
+      - k3s_token_file.stat.exists
+      - k3s_token_file.stat.isreg | default(false)
+    fail_msg: "Le fichier agent-token est introuvable."
+    success_msg: "Le fichier agent-token existe."
+  when: not ansible_check_mode
+
+- name: Lire le token K3s du Master
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/agent-token
+  register: k3s_token_raw
+  become: true
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Décoder et mémoriser le token K3s
+  ansible.builtin.set_fact:
+    k3s_agent_token: "{{ k3s_token_raw.content | b64decode | trim }}"
+    cacheable: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Vérifier que le token est valide et non vide
+  ansible.builtin.assert:
+    that:
+      - k3s_agent_token is defined
+      - k3s_agent_token | length > 0
+      - k3s_agent_token.startswith('K10')
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Confirmer la récupération du token
+  ansible.builtin.debug:
+    msg: "Token K3s récupéré avec succès et disponible en mémoire."
+  when: not ansible_check_mode

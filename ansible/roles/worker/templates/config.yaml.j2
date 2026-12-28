@@ -1,0 +1,12 @@
+# Configuration K3s Agent générée par Ansible
+
+server: "{{ k3s_server_url }}"
+
+token-file: "{{ k3s_worker_token_file }}"
+
+node-name: "{{ inventory_hostname }}"
+
+node-ip: "{{ node_private_ip }}"
+
+flannel-iface: "{{ k3s_network_interface }}"
+

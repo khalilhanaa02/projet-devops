@@ -1,0 +1,24 @@
+---
+# URL officielle d'installation
+k3s_worker_install_url: "https://get.k3s.io"
+
+# Script d'installation
+k3s_worker_install_script: "/usr/local/src/install-k3s-agent.sh"
+
+# Répertoire de configuration
+k3s_worker_config_dir: "/etc/rancher/k3s"
+
+# Fichier de configuration
+k3s_worker_config_file: "/etc/rancher/k3s/config.yaml"
+
+# Fichier sécurisé du token
+k3s_worker_token_file: "/etc/rancher/k3s/agent-token"
+
+# Nom du service
+k3s_worker_service: "k3s-agent"
+
+# Adresse du serveur Kubernetes
+k3s_server_url: "https://{{ k3s_master_ip }}:{{ k3s_api_port }}"
+
+# Nom du Master dans l'inventaire
+k3s_master_host: "{{ groups['master'][0] }}"

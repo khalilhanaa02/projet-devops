@@ -1,0 +1,235 @@
+---
+- name: Test de communication réseau entre les Pods
+  hosts: master
+  become: true
+  gather_facts: false
+
+  vars:
+    test_namespace: ansible-network-test
+    kubectl_cmd: /usr/local/bin/k3s kubectl
+
+  tasks:
+
+    - name: Vérifier que les deux nœuds sont Ready
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} wait
+          --for=condition=Ready
+          node/master-01 node/worker-01
+          --timeout=60s
+      changed_when: false
+
+    - name: Créer le namespace réservé au test
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} create namespace
+          {{ test_namespace }}
+
+    - name: Déployer le Pod Nginx sur le Master
+      ansible.builtin.command:
+        cmd: "{{ kubectl_cmd }} apply -f -"
+        stdin: >-
+          {{ lookup('file',
+          playbook_dir + '/../manifests/tests/nginx-master.yml') }}
+
+    - name: Déployer le Pod BusyBox sur le Worker
+      ansible.builtin.command:
+        cmd: "{{ kubectl_cmd }} apply -f -"
+        stdin: >-
+          {{ lookup('file',
+          playbook_dir + '/../manifests/tests/busybox-worker.yml') }}
+
+    - name: Attendre que les deux Pods soient Ready
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} wait
+          --for=condition=Ready
+          pod/nginx-master pod/busybox-worker
+          -n {{ test_namespace }}
+          --timeout=180s
+      changed_when: false
+
+    - name: Récupérer les informations des Pods
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} get pods
+          -n {{ test_namespace }}
+          -o wide
+      register: test_pods
+      changed_when: false
+
+    - name: Afficher les Pods de test
+      ansible.builtin.debug:
+        msg: "{{ test_pods.stdout_lines }}"
+
+    - name: Récupérer les informations du Pod Nginx
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} get pod nginx-master
+          -n {{ test_namespace }}
+          -o json
+      register: nginx_pod
+      changed_when: false
+
+    - name: Extraire l'adresse IP du Pod Nginx
+      ansible.builtin.set_fact:
+        nginx_pod_ip: >-
+          {{ (nginx_pod.stdout | from_json).status.podIP }}
+
+    - name: Afficher l'adresse IP du Pod Nginx
+      ansible.builtin.debug:
+        msg: "Adresse IP Nginx : {{ nginx_pod_ip }}"
+
+    - name: Tester HTTP depuis BusyBox vers Nginx
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} exec
+          -n {{ test_namespace }}
+          busybox-worker --
+          wget -T 10 -O - http://{{ nginx_pod_ip }}
+      register: http_result
+      changed_when: false
+      retries: 3
+      delay: 5
+      until: http_result.rc == 0
+
+    - name: Vérifier la réponse HTTP de Nginx
+      ansible.builtin.assert:
+        that:
+          - "'Welcome to nginx!' in http_result.stdout"
+        success_msg: "Communication HTTP inter-Pods réussie."
+        fail_msg: "La réponse HTTP attendue est absente."
+
+    - name: Afficher le résultat final
+      ansible.builtin.debug:
+        msg:
+          - "Test réseau réussi"
+          - "Source : busybox-worker"
+          - "Destination : nginx-master"
+          - "IP destination : {{ nginx_pod_ip }}"
+          - "Protocole : HTTP"
+          - "Port : 80"
+
+    - name: Supprimer le namespace temporaire après réussite
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} delete namespace
+          {{ test_namespace }}
+          --timeout=120s
+- name: Test de communication réseau entre les Pods
+  hosts: master
+  become: true
+  gather_facts: false
+
+  vars:
+    test_namespace: ansible-network-test
+    kubectl_cmd: /usr/local/bin/k3s kubectl
+
+  tasks:
+
+    - name: Vérifier que les deux nœuds sont Ready
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} wait
+          --for=condition=Ready
+          node/master-01 node/worker-01
+          --timeout=60s
+      changed_when: false
+
+    - name: Créer le namespace réservé au test
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} create namespace
+          {{ test_namespace }}
+
+    - name: Déployer le Pod Nginx sur le Master
+      ansible.builtin.command:
+        cmd: "{{ kubectl_cmd }} apply -f -"
+        stdin: >-
+          {{ lookup('file',
+          playbook_dir + '/../manifests/tests/nginx-master.yml') }}
+
+    - name: Déployer le Pod BusyBox sur le Worker
+      ansible.builtin.command:
+        cmd: "{{ kubectl_cmd }} apply -f -"
+        stdin: >-
+          {{ lookup('file',
+          playbook_dir + '/../manifests/tests/busybox-worker.yml') }}
+
+    - name: Attendre que les deux Pods soient Ready
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} wait
+          --for=condition=Ready
+          pod/nginx-master pod/busybox-worker
+          -n {{ test_namespace }}
+          --timeout=180s
+      changed_when: false
+
+    - name: Récupérer les informations des Pods
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} get pods
+          -n {{ test_namespace }}
+          -o wide
+      register: test_pods
+      changed_when: false
+
+    - name: Afficher les Pods de test
+      ansible.builtin.debug:
+        msg: "{{ test_pods.stdout_lines }}"
+
+    - name: Récupérer les informations du Pod Nginx
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} get pod nginx-master
+          -n {{ test_namespace }}
+          -o json
+      register: nginx_pod
+      changed_when: false
+
+    - name: Extraire l'adresse IP du Pod Nginx
+      ansible.builtin.set_fact:
+        nginx_pod_ip: >-
+          {{ (nginx_pod.stdout | from_json).status.podIP }}
+
+    - name: Afficher l'adresse IP du Pod Nginx
+      ansible.builtin.debug:
+        msg: "Adresse IP Nginx : {{ nginx_pod_ip }}"
+
+    - name: Tester HTTP depuis BusyBox vers Nginx
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} exec
+          -n {{ test_namespace }}
+          busybox-worker --
+          wget -T 10 -O - http://{{ nginx_pod_ip }}
+      register: http_result
+      changed_when: false
+      retries: 3
+      delay: 5
+      until: http_result.rc == 0
+
+    - name: Vérifier la réponse HTTP de Nginx
+      ansible.builtin.assert:
+        that:
+          - "'Welcome to nginx!' in http_result.stdout"
+        success_msg: "Communication HTTP inter-Pods réussie."
+        fail_msg: "La réponse HTTP attendue est absente."
+
+    - name: Afficher le résultat final
+      ansible.builtin.debug:
+        msg:
+          - "Test réseau réussi"
+          - "Source : busybox-worker"
+          - "Destination : nginx-master"
+          - "IP destination : {{ nginx_pod_ip }}"
+          - "Protocole : HTTP"
+          - "Port : 80"
+
+    - name: Supprimer le namespace temporaire après réussite
+      ansible.builtin.command:
+        cmd: >-
+          {{ kubectl_cmd }} delete namespace
+          {{ test_namespace }}
+          --timeout=120s

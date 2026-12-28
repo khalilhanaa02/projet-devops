@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Pod
+
+metadata:
+  name: busybox-worker
+  namespace: ansible-network-test
+  labels:
+    app: busybox-test
+
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: worker-01
+
+  containers:
+    - name: busybox
+      image: busybox:1.37
+      imagePullPolicy: IfNotPresent
+
+      command:
+        - sh
+        - -c
+        - sleep 3600
+
+      resources:
+        requests:
+          cpu: "10m"
+          memory: "8Mi"
+        limits:
+          cpu: "100m"
+          memory: "64Mi"

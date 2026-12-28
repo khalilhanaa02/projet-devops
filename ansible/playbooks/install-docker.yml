@@ -1,0 +1,7 @@
+---
+- name: Installation et configuration de Docker
+  hosts: kubernetes
+  gather_facts: true
+
+  roles:
+    - docker
