@@ -1,0 +1,15 @@
+---
+# Namespace autorisé
+rbac_namespace: football-app
+
+# Identité Kubernetes du collègue
+rbac_username: football-reviewer
+
+# Nom du rôle
+rbac_role_name: football-reviewer-role
+
+# Nom du RoleBinding
+rbac_binding_name: football-reviewer-binding
+
+# Commande Kubernetes
+rbac_kubectl: /usr/local/bin/k3s kubectl
