@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Standings — Football Hub{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero--match">
+    <div class="container">
+        <a class="back-link" href="{{ url_for('pages.leagues') }}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            Back to leagues
+        </a>
+        <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Table & standings</p>
+        <h1 class="page-title page-title--match" id="standings-title">Standings</h1>
+        <p class="page-lead" id="standings-lead">League table and team positions.</p>
+    </div>
+</section>
+
+<section class="section section-match-detail">
+    <div class="container">
+        {% if invalid_league %}
+        <div class="state-card state-card--error">
+            <p class="state-title">Invalid league</p>
+            <p class="state-text">The league ID is not valid. Please return to leagues and select a competition.</p>
+            <a class="btn btn-secondary btn-small state-action" href="{{ url_for('pages.leagues') }}">Back to leagues</a>
+        </div>
+        {% else %}
+        <div id="standings-root" data-league-id="{{ league_id }}" aria-live="polite">
+            <div class="state-card state-card--loading">
+                <div class="spinner" aria-hidden="true"></div>
+                <p class="state-title">Loading standings</p>
+                <p class="state-text">Fetching the latest table…</p>
+            </div>
+        </div>
+        <noscript>
+            <div class="state-card state-card--error" style="margin-top:20px;">
+                <p class="state-title">JavaScript is required</p>
+                <p class="state-text">Standings are loaded from the internal API. Please enable JavaScript to view the table.</p>
+            </div>
+        </noscript>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if not invalid_league %}
+<script src="{{ url_for('static', filename='js/standings.js') }}"></script>
+{% endif %}
+{% endblock %}

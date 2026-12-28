@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Football Hub - fixtures, live scores, results, and standings in one place.">
+    <title>{% block title %}Football Hub{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/matches.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/standings.css') }}">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="{{ url_for('pages.matches') }}" aria-label="Football Hub matches">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M12 3.5v2.5l2.5 1.8 2.4-.8M12 20.5V18l2.5-1.8 2.4.8M12 3.5v2.5L9.5 7.8 7.1 7M12 20.5V18l-2.5-1.8-2.4.8M3.5 12H6l1.5-2.5L7.1 7M20.5 12H18l-1.5-2.5.4-2.5M3.5 12H6l1.5 2.5-.4 2.5M20.5 12H18l-1.5 2.5.4 2.5M9.5 7.8h5L16 12l-1.5 4.2h-5L8 12l1.5-4.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+                <span class="brand-name">Football <span class="brand-accent">Hub</span></span>
+            </a>
+
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+                <span></span><span></span><span></span>
+            </button>
+
+            <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
+                <ul class="nav-list">
+                    <li><a class="nav-link {% if active_page == 'matches' %}is-active{% endif %}" href="{{ url_for('pages.matches') }}" {% if active_page == 'matches' %}aria-current="page"{% endif %}>Matches</a></li>
+                    <li><a class="nav-link {% if active_page in ['leagues', 'standings'] %}is-active{% endif %}" href="{{ url_for('pages.leagues') }}" {% if active_page in ['leagues', 'standings'] %}aria-current="page"{% endif %}>Leagues</a></li>
+                </ul>
+                <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to dark theme" aria-pressed="false">
+                    <span class="theme-toggle-icon theme-toggle-icon--sun" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>
+                        </svg>
+                    </span>
+                    <span class="theme-toggle-icon theme-toggle-icon--moon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M14.5 3.5a7.5 7.5 0 1 0 6 11.2 7 7 0 0 1-6-11.2Z"/>
+                        </svg>
+                    </span>
+                    <span class="theme-toggle-label">Theme</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main-content" class="site-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <span class="brand-name">Football <span class="brand-accent">Hub</span></span>
+                <p class="footer-tagline">The beautiful game, all in one place.</p>
+            </div>
+            <div class="footer-meta">
+                <p class="footer-note">Live football data powered by your configured provider.</p>
+                <p class="footer-copy">&copy; 2026 Football Hub. All match data provided by configured sources.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

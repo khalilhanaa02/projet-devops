@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Leagues — Football Hub{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Competitions</p>
+        <h1 class="page-title">Leagues</h1>
+        <p class="page-lead">Follow standings from the top competitions covered by Football Hub.</p>
+    </div>
+</section>
+
+<section class="section section-matches section-matches--page">
+    <div class="container">
+        <div id="leagues-root" aria-live="polite">
+            <div class="state-card state-card--loading">
+                <div class="spinner" aria-hidden="true"></div>
+                <p class="state-title">Loading leagues</p>
+                <p class="state-text">Fetching the available competitions…</p>
+            </div>
+        </div>
+        <noscript>
+            <div class="state-card state-card--error" style="margin-top:20px;">
+                <p class="state-title">JavaScript is required</p>
+                <p class="state-text">League information is loaded from the internal API. Please enable JavaScript to view leagues.</p>
+            </div>
+        </noscript>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/leagues.js') }}"></script>
+{% endblock %}
