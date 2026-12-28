@@ -1,0 +1,42 @@
+---
+- name: Afficher les informations du système
+  ansible.builtin.debug:
+    msg:
+      - "Machine : {{ ansible_facts['hostname'] }}"
+      - "OS : {{ ansible_facts['distribution'] }}"
+      - "Version : {{ ansible_facts['distribution_version'] }}"
+      - "Architecture : {{ ansible_facts['architecture'] }}"
+      - "RAM : {{ ansible_facts['memtotal_mb'] }} Mo"
+
+- name: Vérifier que le système appartient à la famille Debian
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == "Debian"
+    fail_msg: "Ce rôle nécessite Ubuntu ou Debian."
+    success_msg: "Système compatible avec APT."
+
+- name: Mettre à jour le cache APT
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: "{{ common_cache_valid_time }}"
+  become: true
+
+- name: Installer les dépendances communes
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+  become: true
+
+- name: Vérifier la version de Python
+  ansible.builtin.command:
+    cmd: python3 --version
+  register: python_version
+  changed_when: false
+
+- name: Afficher la version de Python
+  ansible.builtin.debug:
+    msg: "{{ python_version.stdout }}"
+
+- name: Afficher le message de fin
+  ansible.builtin.debug:
+    msg: "Configuration commune terminée sur {{ inventory_hostname }}"

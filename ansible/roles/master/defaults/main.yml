@@ -1,0 +1,24 @@
+---
+# URL officielle d'installation
+k3s_install_url: "https://get.k3s.io"
+
+# Script d'installation
+k3s_install_script: "/usr/local/src/install-k3s.sh"
+
+# Répertoire de configuration
+k3s_config_dir: "/etc/rancher/k3s"
+
+# Fichier de configuration
+k3s_config_file: "/etc/rancher/k3s/config.yaml"
+
+# Binaire K3s
+k3s_binary: "/usr/local/bin/k3s"
+
+# Canal de distribution
+k3s_channel: "stable"
+
+# Nom du service
+k3s_service_name: "k3s"
+
+# Validation préalable du réseau AWS
+k3s_network_confirmed: false

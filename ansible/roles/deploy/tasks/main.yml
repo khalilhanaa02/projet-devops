@@ -1,0 +1,157 @@
+---
+# ==========================================
+# Vérification du cluster
+# ==========================================
+
+- name: Afficher les paramètres du déploiement
+  ansible.builtin.debug:
+    msg:
+      - "Application : {{ app_name }}"
+      - "Image : {{ app_image }}:{{ app_tag }}"
+      - "Namespace : {{ app_namespace }}"
+      - "Réplicas : {{ app_replicas }}"
+      - "Port : {{ app_container_port }}"
+
+- name: Vérifier les deux nœuds Kubernetes
+  ansible.builtin.command:
+    cmd: >-
+      {{ kubectl_cmd }} wait
+      --for=condition=Ready
+      node/master-01 node/worker-01
+      --timeout=60s
+  changed_when: false
+  check_mode: false
+
+# ==========================================
+# Préparation et validation des manifests
+# ==========================================
+
+- name: Vérifier la génération YAML des templates
+  ansible.builtin.assert:
+    that:
+      - (lookup('template', item) | from_yaml) is mapping
+  loop:
+    - namespace.yaml.j2
+    - deployment.yaml.j2
+    - service.yaml.j2
+
+# ==========================================
+# Création du Namespace
+# ==========================================
+
+- name: Créer le Namespace Football-App
+  ansible.builtin.command:
+    cmd: "{{ kubectl_cmd }} apply -f -"
+    stdin: "{{ lookup('template', 'namespace.yaml.j2') }}"
+  register: namespace_result
+  changed_when: >-
+    'created' in namespace_result.stdout or
+    'configured' in namespace_result.stdout
+  when: not ansible_check_mode
+
+# ==========================================
+# Création du Deployment
+# ==========================================
+
+- name: Déployer Football-App sur Kubernetes
+  ansible.builtin.command:
+    cmd: "{{ kubectl_cmd }} apply -f -"
+    stdin: "{{ lookup('template', 'deployment.yaml.j2') }}"
+  register: deployment_result
+  changed_when: >-
+    'created' in deployment_result.stdout or
+    'configured' in deployment_result.stdout
+  when: not ansible_check_mode
+
+# ==========================================
+# Création du Service
+# ==========================================
+
+- name: Créer le Service Football-App
+  ansible.builtin.command:
+    cmd: "{{ kubectl_cmd }} apply -f -"
+    stdin: "{{ lookup('template', 'service.yaml.j2') }}"
+  register: service_result
+  changed_when: >-
+    'created' in service_result.stdout or
+    'configured' in service_result.stdout
+  when: not ansible_check_mode
+
+# ==========================================
+# Vérification du déploiement
+# ==========================================
+
+- name: Attendre la disponibilité du Deployment
+  ansible.builtin.command:
+    cmd: >-
+      {{ kubectl_cmd }} rollout status
+      deployment/{{ app_name }}
+      -n {{ app_namespace }}
+      --timeout=240s
+  register: rollout_result
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Afficher le résultat du déploiement
+  ansible.builtin.debug:
+    msg: "{{ rollout_result.stdout }}"
+  when: not ansible_check_mode
+
+- name: Récupérer les Pods de l'application
+  ansible.builtin.command:
+    cmd: >-
+      {{ kubectl_cmd }} get pods
+      -n {{ app_namespace }}
+      -o wide
+  register: application_pods
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Afficher les Pods
+  ansible.builtin.debug:
+    msg: "{{ application_pods.stdout_lines }}"
+  when: not ansible_check_mode
+
+- name: Récupérer le Service Kubernetes
+  ansible.builtin.command:
+    cmd: >-
+      {{ kubectl_cmd }} get service
+      {{ app_name }}-service
+      -n {{ app_namespace }}
+      -o json
+  register: application_service
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Extraire l'adresse IP du Service
+  ansible.builtin.set_fact:
+    app_cluster_ip: >-
+      {{ (application_service.stdout | from_json).spec.clusterIP }}
+  when: not ansible_check_mode
+
+# ==========================================
+# Test HTTP automatique
+# ==========================================
+
+- name: Vérifier la disponibilité HTTP de Football-App
+  ansible.builtin.uri:
+    url: "http://{{ app_cluster_ip }}:{{ app_service_port }}{{ app_health_path }}"
+    method: GET
+    status_code: 200
+    return_content: true
+    use_proxy: false
+  register: app_health
+  retries: 10
+  delay: 5
+  until: app_health.status | default(0) == 200
+  when: not ansible_check_mode
+
+- name: Confirmer le succès du déploiement
+  ansible.builtin.debug:
+    msg:
+      - "Football-App déployée avec succès"
+      - "Namespace : {{ app_namespace }}"
+      - "Image : {{ app_image }}:{{ app_tag }}"
+      - "Service IP : {{ app_cluster_ip }}"
+      - "HTTP Status : {{ app_health.status }}"
+  when: not ansible_check_mode

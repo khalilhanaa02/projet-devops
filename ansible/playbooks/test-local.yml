@@ -1,0 +1,7 @@
+---
+- name: Test local du rôle common
+  hosts: local
+  gather_facts: true
+
+  roles:
+    - common

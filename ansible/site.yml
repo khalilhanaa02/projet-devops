@@ -1,0 +1,26 @@
+---
+# ==================================================
+# Projet DevOps - Football-App
+# Playbook principal Ansible
+# Auteur : Nouhaila Khabar
+# ==================================================
+
+- name: Configuration initiale des serveurs
+  ansible.builtin.import_playbook: playbooks/setup.yml
+  tags:
+    - common
+
+- name: Installation et configuration de Docker
+  ansible.builtin.import_playbook: playbooks/install-docker.yml
+  tags:
+    - docker
+
+- name: Installation du cluster Kubernetes K3s
+  ansible.builtin.import_playbook: playbooks/install-kubernetes.yml
+  tags:
+    - kubernetes
+
+- name: Déploiement de Football-App
+  ansible.builtin.import_playbook: playbooks/deploy-app.yml
+  tags:
+    - deploy

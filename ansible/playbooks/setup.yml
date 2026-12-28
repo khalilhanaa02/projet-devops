@@ -1,0 +1,7 @@
+---
+- name: Configuration initiale des machines
+  hosts: kubernetes
+  gather_facts: true
+
+  roles:
+    - common

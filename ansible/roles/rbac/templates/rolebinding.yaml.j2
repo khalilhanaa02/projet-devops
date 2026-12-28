@@ -1,0 +1,16 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+
+metadata:
+  name: "{{ rbac_binding_name }}"
+  namespace: "{{ rbac_namespace }}"
+
+subjects:
+  - kind: User
+    name: "{{ rbac_username }}"
+    apiGroup: rbac.authorization.k8s.io
+
+roleRef:
+  kind: Role
+  name: "{{ rbac_role_name }}"
+  apiGroup: rbac.authorization.k8s.io

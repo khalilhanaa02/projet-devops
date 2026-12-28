@@ -1,0 +1,40 @@
+---
+# Informations de l'application
+app_name: football-app
+app_namespace: football-app
+
+# Image Docker
+app_image: ghcr.io/younessaounam/football-app
+app_tag: "phase3"
+app_image_pull_policy: IfNotPresent
+
+# Configuration Kubernetes
+app_replicas: 2
+
+# Configuration réseau
+app_container_port: 8000
+app_service_port: 80
+app_service_type: ClusterIP
+
+# Environnement
+app_environment: production
+
+# Health Check
+app_health_path: /health
+
+# Ressources minimum
+app_cpu_request: "100m"
+app_memory_request: "128Mi"
+
+# Ressources maximum
+app_cpu_limit: "500m"
+app_memory_limit: "256Mi"
+
+# Secret de l'application
+app_secret_name: football-app-secret
+
+# Secret GHCR si le registre est privé
+app_image_pull_secret: ""
+
+# Commande Kubernetes
+kubectl_cmd: /usr/local/bin/k3s kubectl

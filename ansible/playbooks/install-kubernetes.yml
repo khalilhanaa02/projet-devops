@@ -1,0 +1,26 @@
+---
+# ==========================================
+# Installation du Master Kubernetes
+# ==========================================
+
+- name: Installation et configuration du Master Kubernetes
+  hosts: master
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+
+  roles:
+    - master
+
+# ==========================================
+# Installation du Worker Kubernetes
+# ==========================================
+
+- name: Installation et configuration du Worker Kubernetes
+  hosts: worker
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+
+  roles:
+    - worker

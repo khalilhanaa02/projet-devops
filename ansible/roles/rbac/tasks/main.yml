@@ -1,0 +1,82 @@
+---
+- name: Vérifier le Namespace Football-App
+  ansible.builtin.command:
+    cmd: >-
+      {{ rbac_kubectl }} get namespace
+      {{ rbac_namespace }}
+  changed_when: false
+  check_mode: false
+
+- name: Valider les manifests RBAC
+  ansible.builtin.command:
+    cmd: >-
+      {{ rbac_kubectl }} apply
+      --dry-run=server -f -
+    stdin: "{{ lookup('template', item) }}"
+  loop:
+    - role.yaml.j2
+    - rolebinding.yaml.j2
+  changed_when: false
+  check_mode: false
+
+- name: Créer le Role et le RoleBinding
+  ansible.builtin.command:
+    cmd: "{{ rbac_kubectl }} apply -f -"
+    stdin: "{{ lookup('template', item) }}"
+  loop:
+    - role.yaml.j2
+    - rolebinding.yaml.j2
+  register: rbac_result
+  changed_when: >-
+    'created' in rbac_result.stdout or
+    'configured' in rbac_result.stdout
+  when: not ansible_check_mode
+
+- name: Vérifier les permissions autorisées
+  ansible.builtin.command:
+    cmd: >-
+      {{ rbac_kubectl }} auth can-i
+      {{ item }}
+      -n {{ rbac_namespace }}
+      --as={{ rbac_username }}
+      --as-group=system:authenticated
+  loop:
+    - get pods
+    - list pods
+    - get deployments
+    - get services
+    - get pods --subresource=log
+    - create pods --subresource=portforward
+  register: allowed_check
+  changed_when: false
+  failed_when: allowed_check.stdout != 'yes'
+  when: not ansible_check_mode
+
+- name: Vérifier les permissions interdites
+  ansible.builtin.command:
+    cmd: >-
+      {{ rbac_kubectl }} auth can-i
+      {{ item }}
+      --as={{ rbac_username }}
+      --as-group=system:authenticated
+  loop:
+    - get secrets -n {{ rbac_namespace }}
+    - delete pods -n {{ rbac_namespace }}
+    - create deployments -n {{ rbac_namespace }}
+    - patch deployments -n {{ rbac_namespace }}
+    - get pods -n kube-system
+    - list nodes
+  register: denied_check
+  changed_when: false
+  failed_when: >-
+    denied_check.stdout != 'no' or
+    denied_check.rc != 1
+  when: not ansible_check_mode
+
+- name: Confirmer les tests RBAC
+  ansible.builtin.debug:
+    msg:
+      - "Permissions RBAC testées avec succès"
+      - "Utilisateur : {{ rbac_username }}"
+      - "Namespace : {{ rbac_namespace }}"
+  when: not ansible_check_mode

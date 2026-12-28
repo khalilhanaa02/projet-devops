@@ -1,0 +1,6 @@
+---
+docker_package: docker.io
+
+docker_service_name: docker
+
+docker_cache_valid_time: 3600

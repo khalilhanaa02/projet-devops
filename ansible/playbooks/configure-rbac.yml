@@ -1,0 +1,8 @@
+---
+- name: Configuration des accès Kubernetes RBAC
+  hosts: master
+  become: true
+  gather_facts: false
+
+  roles:
+    - rbac
