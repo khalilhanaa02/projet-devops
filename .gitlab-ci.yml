@@ -1,0 +1,26 @@
+stages:
+  - test
+
+test_runner:
+  stage: test
+
+  tags:
+    - devops-runner
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+  script:
+    - echo "Demarrage du pipeline CI/CD"
+    - echo "Verification du GitLab Runner"
+    - whoami
+    - hostname
+    - pwd
+    - git --version
+    - python3 --version
+    - echo "Verification des fichiers du projet"
+    - ls -la
+    - test -d Football-App
+    - test -d ansible
+    - test -d terraform
+    - echo "Pipeline de test termine avec succes"
