@@ -45,3 +45,13 @@ rules:
       - pods/portforward
     verbs:
       - create
+  # Autorisation temporaire de création de Secrets
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+
+  # Lecture uniquement du Secret Football-App
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["football-app-secret"]
+    verbs: ["get"]
