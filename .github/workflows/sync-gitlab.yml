@@ -38,4 +38,4 @@ jobs:
           GIT_SSH_COMMAND: ssh -i ~/.ssh/gitlab_sync -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
         run: |
           git remote add gitlab "$GITLAB_URL"
-          git push -o ci.skip gitlab HEAD:main
+          git push gitlab HEAD:main
