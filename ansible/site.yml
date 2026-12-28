@@ -24,3 +24,7 @@
   ansible.builtin.import_playbook: playbooks/deploy-app.yml
   tags:
     - deploy
+- name: Configuration des accès Kubernetes RBAC
+  ansible.builtin.import_playbook: playbooks/configure-rbac.yml
+  tags:
+    - rbac
