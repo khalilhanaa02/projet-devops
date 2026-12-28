@@ -1,0 +1,41 @@
+name: Synchronisation GitHub vers GitLab
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperation du code source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configuration SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.GITLAB_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/gitlab_sync
+          chmod 600 ~/.ssh/gitlab_sync
+
+          echo "gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf" > ~/.ssh/known_hosts
+
+      - name: Synchronisation vers GitLab
+        env:
+          GITLAB_URL: ${{ secrets.GITLAB_REPO_URL }}
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/gitlab_sync -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+        run: |
+          git remote add gitlab "$GITLAB_URL"
+          git push -o ci.skip gitlab HEAD:main
