@@ -1,5 +1,10 @@
 stages:
   - test
+  - build
+
+variables:
+  IMAGE_NAME: "football-app"
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
 
 test_runner:
   stage: test
@@ -18,9 +23,34 @@ test_runner:
     - pwd
     - git --version
     - python3 --version
+    - docker --version
+    - docker info > /dev/null
+
     - echo "Verification des fichiers du projet"
     - ls -la
     - test -d Football-App
     - test -d ansible
     - test -d terraform
-    - echo "Pipeline de test termine avec succes"
+    - test -f Football-App/Dockerfile
+    - test -f Football-App/requirements.txt
+
+    - echo "Verification terminee avec succes"
+
+build_docker:
+  stage: build
+
+  tags:
+    - devops-runner
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+  script:
+    - echo "Construction de l'image Docker"
+    - docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" ./Football-App
+
+    - echo "Verification de l'image Docker"
+    - docker image inspect "${IMAGE_NAME}:${IMAGE_TAG}" --format '{{.Id}}'
+    - docker images "${IMAGE_NAME}"
+
+    - echo "Image Docker construite avec succes"
