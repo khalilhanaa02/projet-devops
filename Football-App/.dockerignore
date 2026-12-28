@@ -1,0 +1,46 @@
+# Git
+.git
+.gitignore
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python caches and artifacts
+__pycache__/
+**/__pycache__/
+*.py[cod]
+**/*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+venv/
+.venv/
+ENV/
+env/
+
+# Tests and development artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+tests/
+requirements-dev.txt
+.local-metrics.json
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local docs/scripts not needed in image
+*.md
+test_api.py
