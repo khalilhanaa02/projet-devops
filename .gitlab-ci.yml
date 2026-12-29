@@ -54,3 +54,42 @@ build_docker:
     - docker images "${IMAGE_NAME}"
 
     - echo "Image Docker construite avec succes"
+        - echo "Demarrage du test applicatif"
+    - |
+      TEST_CONTAINER="football-test-${CI_JOB_ID}"
+
+      trap 'docker rm -f "$TEST_CONTAINER" >/dev/null 2>&1 || true' EXIT
+
+      docker run -d \
+        --name "$TEST_CONTAINER" \
+        -e FLASK_ENV=production \
+        -e PORT=8000 \
+        "${IMAGE_NAME}:${IMAGE_TAG}"
+
+      echo "Verification de la route /health"
+
+      for i in $(seq 1 20); do
+        if docker exec "$TEST_CONTAINER" python -c '
+      import json
+      import urllib.request
+
+      with urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3) as response:
+          data = json.load(response)
+          if response.status != 200 or data.get("status") != "ok":
+              raise SystemExit(1)
+          print(data)
+      '; then
+          echo "Application operationnelle"
+          break
+        fi
+
+        if [ "$i" -eq 20 ]; then
+          echo "Echec du test applicatif"
+          docker logs "$TEST_CONTAINER"
+          exit 1
+        fi
+
+        sleep 2
+      done
+
+    - echo "Test applicatif termine avec succes"
