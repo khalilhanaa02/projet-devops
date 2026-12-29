@@ -100,6 +100,32 @@ build_docker:
       done
 
     - echo "Test applicatif termine avec succes"
+        - echo "Authentification sur GitHub Container Registry"
+
+    - |
+      (
+        set -e
+
+        export DOCKER_CONFIG="$(mktemp -d)"
+        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+        echo "$GHCR_TOKEN" | docker login ghcr.io \
+          -u "$GHCR_USERNAME" \
+          --password-stdin
+
+        echo "Creation du tag Docker"
+
+        docker tag \
+          "${IMAGE_NAME}:${IMAGE_TAG}" \
+          "${GHCR_IMAGE}:${IMAGE_TAG}"
+
+        echo "Publication de l'image sur GHCR"
+
+        docker push "${GHCR_IMAGE}:${IMAGE_TAG}"
+
+        echo "Image publiee avec succes"
+        echo "${GHCR_IMAGE}:${IMAGE_TAG}"
+      )
     
 verify_aws:
   stage: verify_aws
