@@ -2,17 +2,29 @@
 stages:
   - test
   - build
+  - aws_auth
+  - test_kubernetes
   - verify_aws
 
 variables:
   IMAGE_NAME: "football-app"
   IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+
   APP_URL: "http://16.171.171.41:30080"
+
+  GHCR_IMAGE: "ghcr.io/younessaounam/football-app"
+
+  AWS_DEFAULT_REGION: "eu-north-1"
+  AWS_ROLE_ARN: "arn:aws:iam::485530831722:role/GitLab-CICD-Role"
+  AWS_INSTANCE_ID: "i-0515c810b6851d15a"
+
   K8S_NAMESPACE: "football-app"
   K8S_DEPLOYMENT: "football-app"
   K8S_CONTAINER: "football-app"
-  GHCR_IMAGE: "ghcr.io/younessaounam/football-app"
 
+  KUBE_SERVER: "https://127.0.0.1:16443"
+  KUBE_TLS_NAME: "10.42.1.194"
+  
 test_runner:
   stage: test
 
@@ -126,7 +138,57 @@ build_docker:
         echo "Image publiee avec succes"
         echo "${GHCR_IMAGE}:${IMAGE_TAG}"
       )
-    
+
+aws_auth:
+  stage: aws_auth
+
+  tags:
+    - devops-runner
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+  id_tokens:
+    GITLAB_OIDC_TOKEN:
+      aud: sts.amazonaws.com
+
+  script:
+    - echo "Verification des outils AWS"
+    - aws --version
+    - session-manager-plugin --version
+
+    - echo "Authentification AWS avec GitLab OIDC"
+
+    - |
+      set -e
+
+      unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+
+      export AWS_WEB_IDENTITY_TOKEN_FILE="$(mktemp)"
+      export AWS_ROLE_SESSION_NAME="GitLab-${CI_PROJECT_ID}-${CI_PIPELINE_ID}"
+
+      trap 'rm -f "$AWS_WEB_IDENTITY_TOKEN_FILE"' EXIT
+
+      printf '%s' "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+
+      echo "Verification de l'identite AWS"
+
+      ARN=$(aws sts get-caller-identity \
+        --query Arn \
+        --output text)
+
+      echo "$ARN"
+
+      case "$ARN" in
+        arn:aws:sts::485530831722:assumed-role/GitLab-CICD-Role/*)
+          echo "Authentification AWS reussie"
+          ;;
+        *)
+          echo "Role AWS inattendu"
+          exit 1
+          ;;
+      esac
+
 verify_aws:
   stage: verify_aws
 
@@ -160,3 +222,141 @@ verify_aws:
       PY
 
     - echo "Verification AWS terminee avec succes"
+    
+test_kubernetes:
+  stage: test_kubernetes
+
+  tags:
+    - devops-runner
+
+  resource_group: k3s-ssm-tunnel
+  timeout: 5m
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+  id_tokens:
+    GITLAB_OIDC_TOKEN:
+      aud: sts.amazonaws.com
+
+  script:
+    - echo "Test de connexion AWS et Kubernetes"
+
+    - |
+      set -euo pipefail
+
+      export PATH="/snap/bin:$PATH"
+
+      echo "Verification des outils"
+      aws --version
+      session-manager-plugin --version
+      kubectl version --client
+
+      : "${KUBE_TOKEN:?KUBE_TOKEN manquant}"
+      : "${KUBE_CA_DATA:?KUBE_CA_DATA manquant}"
+
+      WORK_DIR=$(mktemp -d)
+      umask 077
+
+      cleanup() {
+        if [ -n "${SSM_PID:-}" ]; then
+          kill -- "-$SSM_PID" 2>/dev/null || true
+          wait "$SSM_PID" 2>/dev/null || true
+        fi
+        rm -rf "$WORK_DIR"
+      }
+
+      trap cleanup EXIT
+
+      echo "Authentification AWS OIDC"
+
+      unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+
+      export AWS_WEB_IDENTITY_TOKEN_FILE="$WORK_DIR/oidc"
+      export AWS_ROLE_SESSION_NAME="GitLab-${CI_JOB_ID}"
+
+      printf '%s' "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+
+      aws sts get-caller-identity
+
+      echo "Preparation du kubeconfig"
+
+      export KUBECONFIG="$WORK_DIR/config"
+
+      printf '%s' "$KUBE_TOKEN" > "$WORK_DIR/token"
+
+      cat > "$KUBECONFIG" <<EOF
+      apiVersion: v1
+      kind: Config
+      clusters:
+        - name: k3s
+          cluster:
+            server: ${KUBE_SERVER}
+            tls-server-name: ${KUBE_TLS_NAME}
+            certificate-authority-data: ${KUBE_CA_DATA}
+      users:
+        - name: gitlab-deployer
+          user:
+            tokenFile: ${WORK_DIR}/token
+      contexts:
+        - name: gitlab-context
+          context:
+            cluster: k3s
+            user: gitlab-deployer
+            namespace: ${K8S_NAMESPACE}
+      current-context: gitlab-context
+      EOF
+
+      echo "Ouverture du tunnel AWS SSM"
+
+      setsid aws ssm start-session \
+        --target "$AWS_INSTANCE_ID" \
+        --document-name AWS-StartPortForwardingSession \
+        --parameters '{"portNumber":["6443"],"localPortNumber":["16443"]}' \
+        --region "$AWS_DEFAULT_REGION" \
+        > "$WORK_DIR/ssm.log" 2>&1 &
+
+      SSM_PID=$!
+
+      echo "Attente de la connexion Kubernetes"
+
+      for i in $(seq 1 20); do
+        if ! kill -0 "$SSM_PID" 2>/dev/null; then
+          cat "$WORK_DIR/ssm.log"
+          exit 1
+        fi
+
+        if kubectl get deployment "$K8S_DEPLOYMENT" \
+          -n "$K8S_NAMESPACE" \
+          --request-timeout=5s; then
+          break
+        fi
+
+        if [ "$i" -eq 20 ]; then
+          echo "Connexion Kubernetes impossible"
+          cat "$WORK_DIR/ssm.log"
+          exit 1
+        fi
+
+        sleep 3
+      done
+
+      echo "Verification des permissions RBAC"
+
+      kubectl auth can-i get deployments -n "$K8S_NAMESPACE"
+      kubectl auth can-i patch deployments -n "$K8S_NAMESPACE"
+      kubectl auth can-i list pods -n "$K8S_NAMESPACE"
+
+      echo "Verification des deployments"
+
+      kubectl get deployments -n "$K8S_NAMESPACE"
+
+      echo "Verification des pods"
+
+      kubectl get pods -n "$K8S_NAMESPACE"
+
+      echo "Verification des ReplicaSets"
+
+      kubectl get replicasets -n "$K8S_NAMESPACE"
+
+      echo "Connexion Kubernetes reussie"
