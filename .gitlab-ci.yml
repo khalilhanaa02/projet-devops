@@ -1,10 +1,17 @@
-
 stages:
   - test
   - build
   - aws_auth
   - test_kubernetes
   - verify_aws
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+default:
+  tags:
+    - devops-runner
 
 variables:
   IMAGE_NAME: "football-app"
@@ -24,152 +31,168 @@ variables:
 
   KUBE_SERVER: "https://127.0.0.1:16443"
   KUBE_TLS_NAME: "10.42.1.194"
-  
+
 test_runner:
   stage: test
 
-  tags:
-    - devops-runner
-
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
   script:
-    - echo "Demarrage du pipeline CI/CD"
-    - echo "Verification du GitLab Runner"
-    - whoami
-    - hostname
-    - pwd
-    - git --version
-    - python3 --version
-    - docker --version
-    - docker info > /dev/null
+    - |
+      set -euo pipefail
 
-    - echo "Verification des fichiers du projet"
-    - ls -la
-    - test -d Football-App
-    - test -d ansible
-    - test -d terraform
-    - test -f Football-App/Dockerfile
-    - test -f Football-App/requirements.txt
+      echo "Demarrage du pipeline CI/CD"
+      echo "Verification du GitLab Runner"
 
-    - echo "Verification terminee avec succes"
+      whoami
+      hostname
+      pwd
+      git --version
+      python3 --version
+      docker --version
+      docker info >/dev/null
+
+      echo "Verification des fichiers du projet"
+
+      ls -la
+
+      test -d Football-App
+      test -d ansible
+      test -d terraform
+      test -f Football-App/Dockerfile
+      test -f Football-App/requirements.txt
+
+      echo "Environnement verifie avec succes"
 
 build_docker:
   stage: build
 
-  tags:
-    - devops-runner
-
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
   script:
-    - echo "Construction de l'image Docker"
-    - docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" ./Football-App
-
-    - echo "Verification de l'image Docker"
-    - docker image inspect "${IMAGE_NAME}:${IMAGE_TAG}" --format '{{.Id}}'
-    - docker images "${IMAGE_NAME}"
-
-    - echo "Image Docker construite avec succes"
-        - echo "Demarrage du test applicatif"
     - |
+      set -euo pipefail
+
+      : "${GHCR_USERNAME:?GHCR_USERNAME manquant}"
+      : "${GHCR_TOKEN:?GHCR_TOKEN manquant}"
+
+      LOCAL_IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
+      TARGET_IMAGE="${GHCR_IMAGE}:${IMAGE_TAG}"
       TEST_CONTAINER="football-test-${CI_JOB_ID}"
 
-      trap 'docker rm -f "$TEST_CONTAINER" >/dev/null 2>&1 || true' EXIT
+      AUTH_DIR=$(mktemp -d)
+
+      cleanup_build() {
+        docker rm -f "$TEST_CONTAINER" >/dev/null 2>&1 || true
+        rm -rf "$AUTH_DIR"
+      }
+
+      trap cleanup_build EXIT
+
+      echo "Construction de l'image Docker"
+
+      docker build -t "$LOCAL_IMAGE" ./Football-App
+
+      echo "Verification de l'image Docker"
+
+      docker image inspect "$LOCAL_IMAGE" --format '{{.Id}}'
+      docker images "$IMAGE_NAME"
+
+      echo "Image Docker construite avec succes"
+
+      echo "Demarrage du test applicatif"
 
       docker run -d \
         --name "$TEST_CONTAINER" \
         -e FLASK_ENV=production \
         -e PORT=8000 \
-        "${IMAGE_NAME}:${IMAGE_TAG}"
+        "$LOCAL_IMAGE"
 
       echo "Verification de la route /health"
 
-      for i in $(seq 1 20); do
-        if docker exec "$TEST_CONTAINER" python -c '
+      docker exec -i "$TEST_CONTAINER" python - <<'PY'
       import json
+      import time
       import urllib.request
 
-      with urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3) as response:
-          data = json.load(response)
-          if response.status != 200 or data.get("status") != "ok":
-              raise SystemExit(1)
-          print(data)
-      '; then
-          echo "Application operationnelle"
-          break
-        fi
+      for attempt in range(20):
+          try:
+              with urllib.request.urlopen(
+                  "http://127.0.0.1:8000/health",
+                  timeout=3
+              ) as response:
+                  data = json.load(response)
 
-        if [ "$i" -eq 20 ]; then
-          echo "Echec du test applicatif"
-          docker logs "$TEST_CONTAINER"
-          exit 1
-        fi
+                  if response.status == 200 and data.get("status") == "ok":
+                      print(data)
+                      print("Test applicatif reussi")
+                      break
 
-        sleep 2
-      done
+          except (OSError, ValueError):
+              pass
 
-    - echo "Test applicatif termine avec succes"
-        - echo "Authentification sur GitHub Container Registry"
+          time.sleep(2)
 
-    - |
-      (
-        set -e
+      else:
+          raise SystemExit("Echec du test /health apres 20 essais")
+      PY
 
-        export DOCKER_CONFIG="$(mktemp -d)"
-        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+      echo "Test applicatif termine avec succes"
 
-        echo "$GHCR_TOKEN" | docker login ghcr.io \
-          -u "$GHCR_USERNAME" \
-          --password-stdin
+      echo "Authentification sur GitHub Container Registry"
 
-        echo "Creation du tag Docker"
+      export DOCKER_CONFIG="$AUTH_DIR"
 
-        docker tag \
-          "${IMAGE_NAME}:${IMAGE_TAG}" \
-          "${GHCR_IMAGE}:${IMAGE_TAG}"
+      printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+        -u "$GHCR_USERNAME" \
+        --password-stdin
 
-        echo "Publication de l'image sur GHCR"
+      echo "Creation du tag Docker"
 
-        docker push "${GHCR_IMAGE}:${IMAGE_TAG}"
+      docker tag "$LOCAL_IMAGE" "$TARGET_IMAGE"
 
-        echo "Image publiee avec succes"
-        echo "${GHCR_IMAGE}:${IMAGE_TAG}"
-      )
+      echo "Publication de l'image sur GHCR"
 
-aws_auth:
-  stage: aws_auth
+      docker push "$TARGET_IMAGE"
 
-  tags:
-    - devops-runner
+      echo "Image publiee avec succes"
+      echo "$TARGET_IMAGE"
 
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
 
+.aws_oidc:
   id_tokens:
     GITLAB_OIDC_TOKEN:
       aud: sts.amazonaws.com
 
-  script:
-    - echo "Verification des outils AWS"
-    - aws --version
-    - session-manager-plugin --version
-
-    - echo "Authentification AWS avec GitLab OIDC"
-
+  before_script:
     - |
-      set -e
+      set -euo pipefail
 
-      unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+      umask 077
 
-      export AWS_WEB_IDENTITY_TOKEN_FILE="$(mktemp)"
-      export AWS_ROLE_SESSION_NAME="GitLab-${CI_PROJECT_ID}-${CI_PIPELINE_ID}"
+      WORK_DIR=$(mktemp -d)
+      SSM_PID=""
 
-      trap 'rm -f "$AWS_WEB_IDENTITY_TOKEN_FILE"' EXIT
+      cleanup_aws() {
+        if [ -n "$SSM_PID" ]; then
+          kill -- "-$SSM_PID" 2>/dev/null || true
+          wait "$SSM_PID" 2>/dev/null || true
+        fi
+
+        rm -rf "$WORK_DIR"
+      }
+
+      trap cleanup_aws EXIT
+
+      echo "Authentification AWS avec GitLab OIDC"
+
+      unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE
+
+      export AWS_WEB_IDENTITY_TOKEN_FILE="$WORK_DIR/oidc"
+      export AWS_ROLE_SESSION_NAME="GitLab-${CI_JOB_ID}"
 
       printf '%s' "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+
+      echo "Verification des outils AWS"
+
+      aws --version
+      session-manager-plugin --version
 
       echo "Verification de l'identite AWS"
 
@@ -177,107 +200,42 @@ aws_auth:
         --query Arn \
         --output text)
 
-      echo "$ARN"
-
       case "$ARN" in
         arn:aws:sts::485530831722:assumed-role/GitLab-CICD-Role/*)
-          echo "Authentification AWS reussie"
+          echo "Role AWS verifie : $ARN"
           ;;
         *)
-          echo "Role AWS inattendu"
+          echo "Role AWS inattendu" >&2
           exit 1
           ;;
       esac
 
-verify_aws:
-  stage: verify_aws
-
-  tags:
-    - devops-runner
-
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+aws_auth:
+  extends: .aws_oidc
+  stage: aws_auth
 
   script:
-    - echo "Verification de l'application sur AWS"
-    - echo "Application disponible sur $APP_URL"
+    - echo "Authentification AWS reussie"
 
-    - |
-      python3 - <<'PY'
-      import json
-      import os
-      import urllib.request
-
-      url = os.environ["APP_URL"] + "/health"
-
-      with urllib.request.urlopen(url, timeout=15) as response:
-          data = json.load(response)
-          print("Code HTTP :", response.status)
-          print("Reponse :", data)
-
-          if response.status != 200 or data.get("status") != "ok":
-              raise SystemExit("Echec du test AWS")
-
-      print("Application AWS operationnelle")
-      PY
-
-    - echo "Verification AWS terminee avec succes"
-    
 test_kubernetes:
+  extends: .aws_oidc
   stage: test_kubernetes
 
-  tags:
-    - devops-runner
-
   resource_group: k3s-ssm-tunnel
-  timeout: 5m
-
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
-  id_tokens:
-    GITLAB_OIDC_TOKEN:
-      aud: sts.amazonaws.com
+  timeout: 10m
 
   script:
-    - echo "Test de connexion AWS et Kubernetes"
-
     - |
       set -euo pipefail
 
       export PATH="/snap/bin:$PATH"
 
-      echo "Verification des outils"
-      aws --version
-      session-manager-plugin --version
+      echo "Verification de kubectl"
+
       kubectl version --client
 
       : "${KUBE_TOKEN:?KUBE_TOKEN manquant}"
       : "${KUBE_CA_DATA:?KUBE_CA_DATA manquant}"
-
-      WORK_DIR=$(mktemp -d)
-      umask 077
-
-      cleanup() {
-        if [ -n "${SSM_PID:-}" ]; then
-          kill -- "-$SSM_PID" 2>/dev/null || true
-          wait "$SSM_PID" 2>/dev/null || true
-        fi
-        rm -rf "$WORK_DIR"
-      }
-
-      trap cleanup EXIT
-
-      echo "Authentification AWS OIDC"
-
-      unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
-
-      export AWS_WEB_IDENTITY_TOKEN_FILE="$WORK_DIR/oidc"
-      export AWS_ROLE_SESSION_NAME="GitLab-${CI_JOB_ID}"
-
-      printf '%s' "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
-
-      aws sts get-caller-identity
 
       echo "Preparation du kubeconfig"
 
@@ -321,6 +279,7 @@ test_kubernetes:
       echo "Attente de la connexion Kubernetes"
 
       for i in $(seq 1 20); do
+
         if ! kill -0 "$SSM_PID" 2>/dev/null; then
           cat "$WORK_DIR/ssm.log"
           exit 1
@@ -328,13 +287,14 @@ test_kubernetes:
 
         if kubectl get deployment "$K8S_DEPLOYMENT" \
           -n "$K8S_NAMESPACE" \
-          --request-timeout=5s; then
+          --request-timeout=5s \
+          2>"$WORK_DIR/error"; then
           break
         fi
 
         if [ "$i" -eq 20 ]; then
           echo "Connexion Kubernetes impossible"
-          cat "$WORK_DIR/ssm.log"
+          cat "$WORK_DIR/error" "$WORK_DIR/ssm.log"
           exit 1
         fi
 
@@ -347,16 +307,131 @@ test_kubernetes:
       kubectl auth can-i patch deployments -n "$K8S_NAMESPACE"
       kubectl auth can-i list pods -n "$K8S_NAMESPACE"
 
+      echo "Connexion Kubernetes reussie"
+
+      echo "Debut du deploiement automatique"
+
+      TARGET_IMAGE="${GHCR_IMAGE}:${IMAGE_TAG}"
+      DEPLOY="deployment/${K8S_DEPLOYMENT}"
+
+      echo "Image a deployer : $TARGET_IMAGE"
+
+      echo "Mise a jour du Deployment Kubernetes"
+
+      kubectl set image "$DEPLOY" \
+        "${K8S_CONTAINER}=$TARGET_IMAGE" \
+        -n "$K8S_NAMESPACE"
+
+      echo "Attente du deploiement progressif"
+
+      if ! kubectl rollout status "$DEPLOY" \
+        -n "$K8S_NAMESPACE" \
+        --timeout=180s; then
+
+        echo "Echec du deploiement Kubernetes"
+
+        kubectl get pods -n "$K8S_NAMESPACE" \
+          -l app=football-app || true
+
+        kubectl get replicasets \
+          -n "$K8S_NAMESPACE" || true
+
+        exit 1
+      fi
+
+      echo "Verification de l'image deployee"
+
+      kubectl get "$DEPLOY" \
+        -n "$K8S_NAMESPACE" \
+        -o json > "$WORK_DIR/deploy.json"
+
+      python3 - "$WORK_DIR/deploy.json" "$K8S_CONTAINER" "$TARGET_IMAGE" <<'PY'
+      import json
+      import sys
+
+      path, name, expected = sys.argv[1:]
+
+      with open(path) as f:
+          deployment = json.load(f)
+
+      spec = deployment["spec"]
+
+      actual = next(
+          (
+              c["image"]
+              for c in spec["template"]["spec"]["containers"]
+              if c["name"] == name
+          ),
+          None
+      )
+
+      if actual != expected:
+          raise SystemExit(
+              f"Image incorrecte : {actual}, attendu : {expected}"
+          )
+
+      replicas = spec.get("replicas", 1)
+      status = deployment["status"]
+
+      if replicas < 1 or any(
+          status.get(k, 0) != replicas
+          for k in (
+              "updatedReplicas",
+              "readyReplicas",
+              "availableReplicas"
+          )
+      ):
+          raise SystemExit("Les replicas ne sont pas tous disponibles")
+
+      print(f"Image verifiee : {actual}")
+      print(f"Replicas disponibles : {replicas}/{replicas}")
+      PY
+
       echo "Verification des deployments"
 
       kubectl get deployments -n "$K8S_NAMESPACE"
 
-      echo "Verification des pods"
+      echo "Verification des nouveaux pods"
 
-      kubectl get pods -n "$K8S_NAMESPACE"
+      kubectl get pods \
+        -n "$K8S_NAMESPACE" \
+        -l app=football-app
 
       echo "Verification des ReplicaSets"
 
       kubectl get replicasets -n "$K8S_NAMESPACE"
 
-      echo "Connexion Kubernetes reussie"
+      echo "Deploiement automatique termine avec succes"
+
+verify_aws:
+  stage: verify_aws
+
+  script:
+    - |
+      echo "Verification de l'application sur AWS"
+      echo "Application disponible sur $APP_URL"
+
+      python3 - <<'PY'
+      import json
+      import os
+      import urllib.request
+
+      url = os.environ["APP_URL"].rstrip("/") + "/health"
+
+      with urllib.request.urlopen(url, timeout=15) as response:
+          data = json.load(response)
+
+          print("Code HTTP :", response.status)
+          print("Reponse :", data)
+
+          if (
+              response.status != 200
+              or data.get("status") != "ok"
+              or data.get("service") != "football-hub"
+          ):
+              raise SystemExit("Echec du test AWS")
+
+      print("Football Hub operationnel sur AWS")
+      PY
+
+    - echo "Verification AWS terminee avec succes"
