@@ -1,5 +1,5 @@
 /**
- * Football Hub - small UI behaviors.
+ * Football Center - small UI behaviors.
  * - Theme toggle (persisted in localStorage)
  * - Mobile navigation toggle
  */

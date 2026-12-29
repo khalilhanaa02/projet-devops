@@ -1,1 +1,1 @@
-"""Service layer for Football Hub."""
+"""Service layer for Football Center."""

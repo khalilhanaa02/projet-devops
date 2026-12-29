@@ -150,7 +150,7 @@ def format_report() -> str:
     data = snapshot()
     cache = data["cache"]
     lines = [
-        "Football Hub local metrics (single process; NOT SportAPI dashboard usage)",
+        "Football Center local metrics (single process; NOT SportAPI dashboard usage)",
         f"Provider requests: {data['provider_requests_total']}",
         f"By endpoint: {json.dumps(data['provider_requests_by_endpoint'])}",
         f"Provider errors: {data['provider_errors_total']} {json.dumps(data['provider_errors_by_code'])}",
@@ -166,7 +166,7 @@ def format_report() -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Inspect local Football Hub metrics.")
+    parser = argparse.ArgumentParser(description="Inspect local Football Center metrics.")
     parser.add_argument("--file", help="Path to a local metrics JSON file written by a running dev server.")
     parser.add_argument("--json", action="store_true", help="Print JSON instead of text.")
     args = parser.parse_args()

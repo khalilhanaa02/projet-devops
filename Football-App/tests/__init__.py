@@ -1,1 +1,1 @@
-"""Test package for Football Hub."""
+"""Test package for Football Center."""

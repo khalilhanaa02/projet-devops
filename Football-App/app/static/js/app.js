@@ -1,5 +1,5 @@
 /**
- * Football Hub - match data UI.
+ * Football Center - match data UI.
  * Uses internal Flask API routes only (/api/*). Never calls the data provider directly.
  */
 (function () {

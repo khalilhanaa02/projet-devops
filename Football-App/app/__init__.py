@@ -1,4 +1,4 @@
-"""Application factory for Football Hub."""
+"""Application factory for Football Center."""
 
 import os
 

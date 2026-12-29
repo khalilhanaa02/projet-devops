@@ -1,4 +1,4 @@
-"""OpenTelemetry integration for Football Hub (HTTP metrics, traces, errors).
+"""OpenTelemetry integration for Football Center (HTTP metrics, traces, errors).
 
 Telemetry is opt-in via standard OpenTelemetry environment variables (see
 ``app.config.get_telemetry_config``). The application continues to run normally

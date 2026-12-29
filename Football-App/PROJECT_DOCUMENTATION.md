@@ -1,6 +1,6 @@
-# Football Hub (Football-App) — Complete Technical Documentation
+# Football Center (Football-App) — Complete Technical Documentation
 
-This document explains the full Football Hub application: what it does, how it is
+This document explains the full Football Center application: what it does, how it is
 structured, how requests flow through the backend, how the frontend renders each
 page, how SportAPI.ai is integrated, how caching/metrics/OpenTelemetry work, how
 the Docker image is built, and how the test suite verifies everything.
@@ -16,7 +16,7 @@ the Docker image is built, and how the test suite verifies everything.
 
 | Item | Value |
 | --- | --- |
-| Application | Football Hub (Football-App) |
+| Application | Football Center (Football-App) |
 | Backend | Python + Flask application factory |
 | Production server | Gunicorn (`1 worker`, `4 threads`) |
 | Frontend | Jinja2 templates, vanilla JavaScript, CSS variables |

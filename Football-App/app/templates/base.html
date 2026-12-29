@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Football Hub - fixtures, live scores, results, and standings in one place.">
-    <title>{% block title %}Football Hub{% endblock %}</title>
+    <meta name="description" content="Football Center - fixtures, live scores, results, and standings in one place.">
+    <title>{% block title %}Football Center{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
@@ -17,14 +17,14 @@
 
     <header class="site-header">
         <div class="container header-inner">
-            <a class="brand" href="{{ url_for('pages.matches') }}" aria-label="Football Hub matches">
+            <a class="brand" href="{{ url_for('pages.matches') }}" aria-label="Football Center matches">
                 <span class="brand-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.5"/>
                         <path d="M12 3.5v2.5l2.5 1.8 2.4-.8M12 20.5V18l2.5-1.8 2.4.8M12 3.5v2.5L9.5 7.8 7.1 7M12 20.5V18l-2.5-1.8-2.4.8M3.5 12H6l1.5-2.5L7.1 7M20.5 12H18l-1.5-2.5.4-2.5M3.5 12H6l1.5 2.5-.4 2.5M20.5 12H18l-1.5 2.5.4 2.5M9.5 7.8h5L16 12l-1.5 4.2h-5L8 12l1.5-4.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
                     </svg>
                 </span>
-                <span class="brand-name">Football <span class="brand-accent">Hub</span></span>
+                <span class="brand-name">Football <span class="brand-accent">Center</span></span>
             </a>
 
             <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
@@ -60,12 +60,12 @@
     <footer class="site-footer">
         <div class="container footer-inner">
             <div class="footer-brand">
-                <span class="brand-name">Football <span class="brand-accent">Hub</span></span>
+                <span class="brand-name">Football <span class="brand-accent">Center</span></span>
                 <p class="footer-tagline">The beautiful game, all in one place.</p>
             </div>
             <div class="footer-meta">
                 <p class="footer-note">Live football data powered by your configured provider.</p>
-                <p class="footer-copy">&copy; 2026 Football Hub. All match data provided by configured sources.</p>
+                <p class="footer-copy">&copy; 2026 Football Center. All match data provided by configured sources.</p>
             </div>
         </div>
     </footer>

@@ -1,4 +1,4 @@
-# Football Hub (Football-App)
+# Football Center (Football-App)
 
 A small, public, database-free Flask web application for football fixtures,
 competitions, and league tables. The application has exactly three features:

@@ -1,1 +1,1 @@
-"""Route blueprints for Football Hub."""
+"""Route blueprints for Football Center."""

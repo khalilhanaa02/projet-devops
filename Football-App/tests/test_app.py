@@ -1,4 +1,4 @@
-"""Foundation tests for the Football Hub application."""
+"""Foundation tests for the Football Center application."""
 
 from app import create_app
 from app.config import TestingConfig
@@ -25,7 +25,8 @@ def test_matches_page_renders_brand(client):
     response = client.get("/matches")
 
     assert response.status_code == 200
-    assert b"Football Hub" in response.data
+    assert b"Football Center" in response.data
+    assert b"Football Hub" not in response.data
     assert b"Matches" in response.data
 
 
