@@ -1,10 +1,16 @@
+
 stages:
   - test
   - build
+  - verify_aws
 
 variables:
   IMAGE_NAME: "football-app"
   IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+  APP_URL: "http://16.171.171.41:30080"
+  K8S_NAMESPACE: "football-app"
+  K8S_DEPLOYMENT: "football-app"
+  K8S_CONTAINER: "football-app"
 
 test_runner:
   stage: test
@@ -93,3 +99,34 @@ build_docker:
       done
 
     - echo "Test applicatif termine avec succes"
+verify_aws:
+  stage: verify_aws
+
+  tags:
+    - devops-runner
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+  script:
+    - echo "Verification de l'application sur AWS"
+    - echo "Application disponible sur $APP_URL"
+
+    - |
+      python3 - <<'PY'
+      import json
+      import os
+      import urllib.request
+
+      url = os.environ["APP_URL"] + "/health"
+
+      with urllib.request.urlopen(url, timeout=15) as response:
+          data = json.load(response)
+          print("Code HTTP :", response.status)
+          print("Reponse :", data)
+
+          if response.status != 200 or data.get("status") != "ok":
+              raise SystemExit("Echec du test AWS")
+
+      print("Application AWS operationnelle")
+      PY
